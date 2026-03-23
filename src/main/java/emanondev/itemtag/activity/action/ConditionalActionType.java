@@ -43,5 +43,18 @@ public class ConditionalActionType extends ActionType {
                 return false;
             return alternative.execute(player, item, event);
         }
+
+        @Override
+        public void execute(@NotNull Player player, @NotNull ItemStack item, Event event, @NotNull Runnable continuation) {
+            if (condition.evaluate(player, item, event)) {
+                action.execute(player, item, event, continuation);
+                return;
+            }
+            if (alternative == null) {
+                continuation.run();
+                return;
+            }
+            alternative.execute(player, item, event, continuation);
+        }
     }
 }

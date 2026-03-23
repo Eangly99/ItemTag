@@ -6,13 +6,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public abstract class Manager<T extends Factory, S extends Factory.Element> {
 
     private final String name;
-    private final HashMap<String, T> types = new HashMap<>();
+    private final Map<String, T> types = new ConcurrentHashMap<>();
 
     public Manager(String name) {
         this.name = name;

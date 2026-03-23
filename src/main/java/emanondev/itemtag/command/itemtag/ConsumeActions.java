@@ -383,17 +383,28 @@ public class ConsumeActions extends ListenerSubCmd {
             ItemTag.get().getCooldownAPI().setCooldown(event.getPlayer(), cooldownId, cooldown, TimeUnit.MILLISECONDS);
         }
 
-        for (String action : tagItem.getStringList(ACTIONS_KEY))
-            try {
-                if (action.isEmpty())
-                    continue;
-                ActionHandler.handleAction(event.getPlayer(), action.split(TYPE_SEPARATOR)[0],
-                        action.split(TYPE_SEPARATOR)[1]);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+        executeActions(event.getPlayer(), new ArrayList<>(tagItem.getStringList(ACTIONS_KEY)), 0);
         //know issue: if you have an item to execute /si give itself as action it'll get duped
         //any command altering current item will deny item consumption
+    }
+
+    private void executeActions(Player player, List<String> actions, int index) {
+        if (index >= actions.size()) {
+            return;
+        }
+        String action = actions.get(index);
+        if (action == null || action.isEmpty()) {
+            executeActions(player, actions, index + 1);
+            return;
+        }
+        try {
+            String[] parts = action.split(TYPE_SEPARATOR, 2);
+            ActionHandler.handleAction(player, parts[0], parts.length > 1 ? parts[1] : "",
+                    () -> executeActions(player, actions, index + 1));
+        } catch (Exception e) {
+            e.printStackTrace();
+            executeActions(player, actions, index + 1);
+        }
     }
 
 }

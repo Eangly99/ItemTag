@@ -51,7 +51,7 @@ public class TriggerHandler {
     private final static String TRIGGER_DISPLAY_USES = ItemTag.get().getName().toLowerCase(Locale.ENGLISH) + ":t_displayuses";
     private final static String TRIGGER_VISUAL_COOLDOWN = ItemTag.get().getName().toLowerCase(Locale.ENGLISH) + ":t_visualcooldown";
     private final static String TRIGGER_PERMISSION_KEY = ItemTag.get().getName().toLowerCase(Locale.ENGLISH) + ":t_perm";
-    private static final HashMap<String, TriggerType> triggers = new HashMap<>();
+    private static final Map<String, TriggerType> triggers = new java.util.concurrent.ConcurrentHashMap<>();
 
     public static boolean hasTrigger(@NotNull TriggerType trigger, @NotNull TagItem item) {
         return getTriggerActivity(trigger, item) != null;

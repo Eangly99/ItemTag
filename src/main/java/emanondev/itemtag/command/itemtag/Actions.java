@@ -567,80 +567,96 @@ public class Actions extends ListenerSubCmd {
                     return;
                 }
 
-                for (String action : ActionsUtility.getActions(tagItem))
-                    try {
-                        if (action.isEmpty()) {
-                            continue;
-                        }
-                        ActionHandler.handleAction(event.getPlayer(), action.split(ActionsUtility.TYPE_SEPARATOR)[0],
-                                action.split(ActionsUtility.TYPE_SEPARATOR)[1]);
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
                 event.setCancelled(true);
-                //event.setUseItemInHand(Event.Result.DENY);  TODO config
-                if (uses > 0) {
-                    if (uses == 1 && ActionsUtility.getConsume(tagItem)) {
-                        if (event.getItem().getAmount() == 1) { //1.8 doesn't like  event.getItem().setAmount(event.getItem().getAmount() - 1); on single items
-                            try {
-                                if (event.getHand() == EquipmentSlot.HAND) {
-                                    event.getPlayer().getInventory().setItemInMainHand(null);
-                                } else {
-                                    event.getPlayer().getInventory().setItemInOffHand(null);
-                                }
-                            } catch (Error e) {
-                                event.getPlayer().getInventory().setItemInHand(null);
-                            }
-                        } else {
-                            ItemStack clone = event.getItem().clone();
-                            clone.setAmount(clone.getAmount() - 1);
-                            try {
-                                if (event.getHand() == EquipmentSlot.HAND) {
-                                    event.getPlayer().getInventory().setItemInMainHand(clone);
-                                } else {
-                                    event.getPlayer().getInventory().setItemInOffHand(clone);
-                                }
-                            } catch (Error e) {
-                                event.getPlayer().getInventory().setItemInHand(clone);
-                            }
-                        }
-                    } else {
-                        try {
-                            if (event.getItem().getAmount() == 1) {
-                                ActionsUtility.setUses(tagItem, uses - 1);
-                                if (ActionsUtility.getDisplayUses(tagItem)) {
-                                    ActionsUtility.updateUsesDisplay(item);
-                                }
-                            } else {
-                                ItemStack clone = event.getItem();
-                                clone.setAmount(clone.getAmount() - 1);
-                                if (event.getHand() == EquipmentSlot.HAND) {
-                                    event.getPlayer().getInventory().setItemInMainHand(clone);
-                                } else {
-                                    event.getPlayer().getInventory().setItemInOffHand(clone);
-                                }
-                                ActionsUtility.setUses(ItemTag.getTagItem(clone), uses - 1);
-                                if (ActionsUtility.getDisplayUses(tagItem)) {
-                                    ActionsUtility.updateUsesDisplay(clone);
-                                }
-                                InventoryUtils.giveAmount(event.getPlayer(), clone, 1, InventoryUtils.ExcessMode.DROP_EXCESS);
-                            }
-
-                        } catch (Throwable t) { //1.8 compability
-                            if (event.getItem().getAmount() == 1) {
-                                ActionsUtility.setUses(tagItem, uses - 1);
-                            } else {
-                                ItemStack clone = event.getItem();
-                                clone.setAmount(clone.getAmount() - 1);
-                                event.getPlayer().getInventory().setItemInHand(clone);
-                                ActionsUtility.setUses(ItemTag.getTagItem(clone), uses - 1);
-                                //has no displayuses on 1.8
-                                InventoryUtils.giveAmount(event.getPlayer(), clone, 1, InventoryUtils.ExcessMode.DROP_EXCESS);
-                            }
-                        }
-                    }
-                }
+                executeActions(event.getPlayer(), new ArrayList<>(ActionsUtility.getActions(tagItem)), 0,
+                        () -> applyUses(event, item, tagItem, uses));
             default:
+        }
+    }
+
+    private void applyUses(PlayerInteractEvent event, ItemStack item, TagItem tagItem, int uses) {
+        //event.setUseItemInHand(Event.Result.DENY);  TODO config
+        if (uses <= 0) {
+            return;
+        }
+        if (uses == 1 && ActionsUtility.getConsume(tagItem)) {
+            if (event.getItem().getAmount() == 1) { //1.8 doesn't like  event.getItem().setAmount(event.getItem().getAmount() - 1); on single items
+                try {
+                    if (event.getHand() == EquipmentSlot.HAND) {
+                        event.getPlayer().getInventory().setItemInMainHand(null);
+                    } else {
+                        event.getPlayer().getInventory().setItemInOffHand(null);
+                    }
+                } catch (Error e) {
+                    event.getPlayer().getInventory().setItemInHand(null);
+                }
+            } else {
+                ItemStack clone = event.getItem().clone();
+                clone.setAmount(clone.getAmount() - 1);
+                try {
+                    if (event.getHand() == EquipmentSlot.HAND) {
+                        event.getPlayer().getInventory().setItemInMainHand(clone);
+                    } else {
+                        event.getPlayer().getInventory().setItemInOffHand(clone);
+                    }
+                } catch (Error e) {
+                    event.getPlayer().getInventory().setItemInHand(clone);
+                }
+            }
+            return;
+        }
+        try {
+            if (event.getItem().getAmount() == 1) {
+                ActionsUtility.setUses(tagItem, uses - 1);
+                if (ActionsUtility.getDisplayUses(tagItem)) {
+                    ActionsUtility.updateUsesDisplay(item);
+                }
+            } else {
+                ItemStack clone = event.getItem();
+                clone.setAmount(clone.getAmount() - 1);
+                if (event.getHand() == EquipmentSlot.HAND) {
+                    event.getPlayer().getInventory().setItemInMainHand(clone);
+                } else {
+                    event.getPlayer().getInventory().setItemInOffHand(clone);
+                }
+                ActionsUtility.setUses(ItemTag.getTagItem(clone), uses - 1);
+                if (ActionsUtility.getDisplayUses(tagItem)) {
+                    ActionsUtility.updateUsesDisplay(clone);
+                }
+                InventoryUtils.giveAmount(event.getPlayer(), clone, 1, InventoryUtils.ExcessMode.DROP_EXCESS);
+            }
+
+        } catch (Throwable t) { //1.8 compability
+            if (event.getItem().getAmount() == 1) {
+                ActionsUtility.setUses(tagItem, uses - 1);
+            } else {
+                ItemStack clone = event.getItem();
+                clone.setAmount(clone.getAmount() - 1);
+                event.getPlayer().getInventory().setItemInHand(clone);
+                ActionsUtility.setUses(ItemTag.getTagItem(clone), uses - 1);
+                //has no displayuses on 1.8
+                InventoryUtils.giveAmount(event.getPlayer(), clone, 1, InventoryUtils.ExcessMode.DROP_EXCESS);
+            }
+        }
+    }
+
+    private void executeActions(Player player, List<String> actions, int index, Runnable completion) {
+        if (index >= actions.size()) {
+            completion.run();
+            return;
+        }
+        String action = actions.get(index);
+        if (action == null || action.isEmpty()) {
+            executeActions(player, actions, index + 1, completion);
+            return;
+        }
+        try {
+            String[] parts = action.split(ActionsUtility.TYPE_SEPARATOR, 2);
+            ActionHandler.handleAction(player, parts[0], parts.length > 1 ? parts[1] : "",
+                    () -> executeActions(player, actions, index + 1, completion));
+        } catch (Exception e) {
+            e.printStackTrace();
+            executeActions(player, actions, index + 1, completion);
         }
     }
 }

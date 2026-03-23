@@ -11,6 +11,7 @@ import emanondev.itemtag.ItemTag;
 import emanondev.itemtag.TagItem;
 import emanondev.itemtag.command.ListenerSubCmd;
 import emanondev.itemtag.equipmentchange.EquipmentChangeEvent;
+import emanondev.itemtag.util.SchedulerSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.Sound;
 import org.bukkit.command.CommandSender;
@@ -114,7 +115,7 @@ public class WearPermission extends ListenerSubCmd {
             return;
         }
 
-        Bukkit.getScheduler().runTaskLater(getPlugin(), () -> {
+        SchedulerSupport.runLater(player, 1L, () -> {
             if (!player.isOnline())
                 return;
             ItemStack originalItem = InventoryUtils.getItem(player, event.getSlotType());
@@ -141,7 +142,7 @@ public class WearPermission extends ListenerSubCmd {
                 api.setCooldown(player,cooldownKey,1, TimeUnit.SECONDS);
                 Util.sendMessage(player, UtilsString.fix(tagItem.getString(WEARMSG_KEY), player, true, "%permission%", perm));
             }
-        }, 1L);
+        });
 
     }
 

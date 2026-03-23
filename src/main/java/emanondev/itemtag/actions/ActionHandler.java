@@ -13,7 +13,16 @@ public class ActionHandler {
             new ConcurrentHashMap<>() : new HashMap<>();
 
     public static void handleAction(Player player, String type, String action) {
-        actions.get(type).execute(player, action);
+        handleAction(player, type, action, () -> {
+        });
+    }
+
+    public static void handleAction(Player player, String type, String action, Runnable continuation) {
+        Action actionHandler = actions.get(type.toLowerCase(Locale.ENGLISH));
+        if (actionHandler == null) {
+            throw new IllegalArgumentException();
+        }
+        actionHandler.execute(player, action, continuation);
     }
 
     public static void registerAction(Action action) {

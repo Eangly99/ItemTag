@@ -8,14 +8,15 @@ import org.jetbrains.annotations.Nullable;
 import java.io.File;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 public class ActivityManager {
 
 
-    private static final HashMap<String, Activity> activities = new HashMap<>();
+    private static final Map<String, Activity> activities = new ConcurrentHashMap<>();
 
     public static void reload() {
         activities.clear();

@@ -3,10 +3,10 @@ package emanondev.itemtag.activity.action;
 import emanondev.itemtag.ItemTag;
 import emanondev.itemtag.activity.ActionManager;
 import emanondev.itemtag.activity.ActionType;
+import emanondev.itemtag.util.SchedulerSupport;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 public class DelayedActionType extends ActionType {
@@ -37,13 +37,14 @@ public class DelayedActionType extends ActionType {
 
         @Override
         public boolean execute(@NotNull Player player, @NotNull ItemStack item, Event event) {
-            new BukkitRunnable() {
-                @Override
-                public void run() {
-                    action.execute(player, item, event);
-                }
-            }.runTaskLater(ItemTag.get(), delay);
+            SchedulerSupport.runLater(player, delay, () -> action.execute(player, item, event));
             return true;
+        }
+
+        @Override
+        public void execute(@NotNull Player player, @NotNull ItemStack item, Event event, @NotNull Runnable continuation) {
+            SchedulerSupport.runLater(player, delay, () -> action.execute(player, item, event));
+            continuation.run();
         }
     }
 }

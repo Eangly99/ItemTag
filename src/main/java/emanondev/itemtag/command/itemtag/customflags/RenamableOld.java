@@ -2,6 +2,7 @@ package emanondev.itemtag.command.itemtag.customflags;
 
 import emanondev.itemtag.ItemTag;
 import emanondev.itemtag.command.itemtag.Flag;
+import emanondev.itemtag.util.SchedulerSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.event.EventHandler;
@@ -27,12 +28,12 @@ public class RenamableOld extends CustomFlag {
         }
         if (ItemTag.getTagItem(event.getInventory().getItem(0)).hasBooleanTag(RENAMABLE_KEY) ||
                 ItemTag.getTagItem(event.getInventory().getItem(1)).hasBooleanTag(RENAMABLE_KEY)) {
-            Bukkit.getScheduler().runTaskLater(ItemTag.get(), () -> {
+            SchedulerSupport.runLater((org.bukkit.entity.Player) event.getWhoClicked(), 1L, () -> {
                 if (ItemTag.getTagItem(event.getInventory().getItem(0)).hasBooleanTag(RENAMABLE_KEY) ||
                         ItemTag.getTagItem(event.getInventory().getItem(1)).hasBooleanTag(RENAMABLE_KEY)) {
                     event.getInventory().setItem(2, null);
                 }
-            }, 1L);
+            });
             if (event.getSlot() == 2) {
                 event.setCancelled(true);
             }

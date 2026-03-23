@@ -4,6 +4,7 @@ import emanondev.itemedit.utility.ItemUtils;
 import emanondev.itemedit.utility.VersionUtils;
 import emanondev.itemtag.ItemTag;
 import emanondev.itemtag.ItemTagUtility;
+import emanondev.itemtag.util.SchedulerSupport;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Material;
@@ -27,25 +28,45 @@ import org.bukkit.scheduler.BukkitRunnable;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 public abstract class EquipmentChangeListenerBase implements Listener {
 
-    protected final HashMap<Player, EnumMap<EquipmentSlot, ItemStack>> equips = new HashMap<>();
-    protected final HashSet<Player> clickDrop = new HashSet<>();
+    protected final Map<Player, EnumMap<EquipmentSlot, ItemStack>> equips = new ConcurrentHashMap<>();
+    protected final Set<Player> clickDrop = ConcurrentHashMap.newKeySet();
+    private final Map<UUID, Long> foliaTracking = new ConcurrentHashMap<>();
+    private final AtomicLong foliaTrackingSequence = new AtomicLong();
     private int maxCheckedPlayerPerTick = 5;
+    private long timerCheckFrequencyTicks = 10L;
     private TimerCheckTask timerTask = null;
 
     public void reload() {
-        if (timerTask != null)
+        if (timerTask != null) {
             timerTask.cancel();
-        long timerCheckFrequencyTicks = Math.max(5, ItemTag.get().getConfig().getInteger("equipment_change.frequency_ticks", 10));
+            timerTask = null;
+        }
+        timerCheckFrequencyTicks = Math.max(5, ItemTag.get().getConfig().getInteger("equipment_change.frequency_ticks", 10));
         maxCheckedPlayerPerTick = Math.max(1, ItemTag.get().getConfig().getInteger("equipment_change.max_checked_players_per_tick", 5));
-        for (Player p : equips.keySet())
+        clickDrop.clear();
+        if (VersionUtils.hasFoliaAPI()) {
+            foliaTracking.clear();
+            equips.clear();
+            SchedulerSupport.runGlobal(() -> {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    beginFoliaTracking(p);
+                }
+            });
+            return;
+        }
+        for (Player p : new ArrayList<>(equips.keySet())) {
             untrackPlayer(p);
+        }
 
         equips.clear();
-        for (Player p : Bukkit.getOnlinePlayers())
+        for (Player p : Bukkit.getOnlinePlayers()) {
             trackPlayer(p);
+        }
 
         timerTask = new TimerCheckTask();
         timerTask.runTaskTimer(ItemTag.get(), timerCheckFrequencyTicks, timerCheckFrequencyTicks);
@@ -54,11 +75,18 @@ public abstract class EquipmentChangeListenerBase implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     private void event(PlayerJoinEvent event) {
+        if (VersionUtils.hasFoliaAPI()) {
+            beginFoliaTracking(event.getPlayer());
+            return;
+        }
         trackPlayer(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     private void event(PlayerQuitEvent event) {
+        if (VersionUtils.hasFoliaAPI()) {
+            foliaTracking.remove(event.getPlayer().getUniqueId());
+        }
         untrackPlayer(event.getPlayer());
     }
 
@@ -79,8 +107,8 @@ public abstract class EquipmentChangeListenerBase implements Listener {
             return;
         if (!equips.containsKey(event.getPlayer()))
             return; // some plugins teleport players just after login, before join this listener
-        new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.PLUGIN_WORLD_CHANGE, ItemTagUtility.getPlayerEquipmentSlots())
-                .runTaskLater(ItemTag.get(), 1L);
+        SchedulerSupport.runLater(event.getPlayer(), 1L,
+                new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.PLUGIN_WORLD_CHANGE, ItemTagUtility.getPlayerEquipmentSlots()));
     }
 
     @EventHandler
@@ -127,7 +155,7 @@ public abstract class EquipmentChangeListenerBase implements Listener {
             onEquipChange(e.getPlayer(), EquipmentChangeEvent.EquipMethod.BROKE, slots.get(0), e.getBrokenItem(), null);
             return;
         }
-        new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.BROKE, slots).runTaskLater(ItemTag.get(), 1L);
+        SchedulerSupport.runLater(e.getPlayer(), 1L, new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.BROKE, slots));
     }
 
     @EventHandler(ignoreCancelled = true, priority = EventPriority.MONITOR)
@@ -190,7 +218,8 @@ public abstract class EquipmentChangeListenerBase implements Listener {
             onEquipChange(event.getPlayer(), EquipmentChangeEvent.EquipMethod.SHEEP_COLOR, slot, handItem, null);
             return;
         }
-        new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.USE_ON_ENTITY, slot).runTaskLater(ItemTag.get(), 1L);
+        SchedulerSupport.runLater(event.getPlayer(), 1L,
+                new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.USE_ON_ENTITY, slot));
     }
 
     @EventHandler(priority = EventPriority.MONITOR) // compability -> !=priority
@@ -214,15 +243,18 @@ public abstract class EquipmentChangeListenerBase implements Listener {
                     if (e.getPlayer().getGameMode() != GameMode.CREATIVE)
                         onEquipChange(e.getPlayer(), EquipmentChangeEvent.EquipMethod.RIGHT_CLICK, slot, e.getItem(), null);
                 } else if (e.getItem().getAmount() == 1)
-                    new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.USE, slot).runTaskLater(ItemTag.get(), 1L);
+                    SchedulerSupport.runLater(e.getPlayer(), 1L,
+                            new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.USE, slot));
                 return;
             case RIGHT_CLICK_BLOCK:
                 if (e.useItemInHand() == Event.Result.DENY)
                     return;
                 if (type != null && ItemUtils.isAirOrNull(getEquip(e.getPlayer(), type))) {
-                    new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.RIGHT_CLICK, slot, type).runTaskLater(ItemTag.get(), 1L);
+                    SchedulerSupport.runLater(e.getPlayer(), 1L,
+                            new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.RIGHT_CLICK, slot, type));
                 } else if (e.getItem().getAmount() == 1)
-                    new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.USE, slot).runTaskLater(ItemTag.get(), 1L);
+                    SchedulerSupport.runLater(e.getPlayer(), 1L,
+                            new SlotCheck(e.getPlayer(), EquipmentChangeEvent.EquipMethod.USE, slot));
                 return;
             default:
                 return;
@@ -246,11 +278,13 @@ public abstract class EquipmentChangeListenerBase implements Listener {
             onEquipChange(event.getPlayer(), EquipmentChangeEvent.EquipMethod.CONSUME, slots.get(0), event.getItem(),
                     event.getItem().getType() == Material.MILK_BUCKET ? new ItemStack(Material.BUCKET) : null);
         else if (slots.size() > 1)
-            new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.CONSUME, slots).runTaskLater(ItemTag.get(), 1L);
+            SchedulerSupport.runLater(event.getPlayer(), 1L,
+                    new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.CONSUME, slots));
         else // 3rd party plugin
             if (VersionUtils.isVersionAfter(1, 9))// safe
-                new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.CONSUME,
-                        Arrays.asList(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)).runTaskLater(ItemTag.get(), 1L);
+                SchedulerSupport.runLater(event.getPlayer(), 1L,
+                        new SlotCheck(event.getPlayer(), EquipmentChangeEvent.EquipMethod.CONSUME,
+                                Arrays.asList(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)));
     }
 
     @EventHandler
@@ -299,7 +333,7 @@ public abstract class EquipmentChangeListenerBase implements Listener {
                               @NotNull EquipmentSlot type,
                               ItemStack oldItem,
                               ItemStack newItem) {
-        equips.get(p).put(type, ItemUtils.isAirOrNull(newItem) ? null : new ItemStack(newItem));
+        equips.computeIfAbsent(p, ignored -> createTrackedEquipmentMap()).put(type, ItemUtils.isAirOrNull(newItem) ? null : new ItemStack(newItem));
         Bukkit.getPluginManager().callEvent(new EquipmentChangeEvent(p, reason, type, oldItem, newItem));
     }
 
@@ -392,12 +426,10 @@ public abstract class EquipmentChangeListenerBase implements Listener {
     }
 
     public boolean trackPlayer(Player p) {
-        if (equips.containsKey(p))
+        EnumMap<EquipmentSlot, ItemStack> map = createTrackedEquipmentMap();
+        if (equips.putIfAbsent(p, map) != null)
             return false;
-        EnumMap<EquipmentSlot, ItemStack> map = new EnumMap<>(EquipmentSlot.class);
-        equips.put(p, map);
         for (EquipmentSlot slot : ItemTagUtility.getPlayerEquipmentSlots()) {
-            map.put(slot, null);
             onEquipChange(p, EquipmentChangeEvent.EquipMethod.JOIN, slot, null, getEquip(p, slot));
         }
         return true;
@@ -411,6 +443,54 @@ public abstract class EquipmentChangeListenerBase implements Listener {
             onEquipChange(p, EquipmentChangeEvent.EquipMethod.QUIT, slot, map.get(slot), null);
         equips.remove(p);
         return true;
+    }
+
+    private EnumMap<EquipmentSlot, ItemStack> createTrackedEquipmentMap() {
+        EnumMap<EquipmentSlot, ItemStack> map = new EnumMap<>(EquipmentSlot.class);
+        for (EquipmentSlot slot : ItemTagUtility.getPlayerEquipmentSlots()) {
+            map.put(slot, null);
+        }
+        return map;
+    }
+
+    private void beginFoliaTracking(Player player) {
+        long sequence = foliaTrackingSequence.incrementAndGet();
+        foliaTracking.put(player.getUniqueId(), sequence);
+        SchedulerSupport.run(player, () -> {
+            if (!isFoliaTracking(player, sequence)) {
+                return;
+            }
+            trackPlayer(player);
+            scheduleFoliaCheck(player, sequence);
+        });
+    }
+
+    private boolean isFoliaTracking(Player player, long sequence) {
+        return sequence == foliaTracking.getOrDefault(player.getUniqueId(), -1L);
+    }
+
+    private void scheduleFoliaCheck(Player player, long sequence) {
+        SchedulerSupport.runLater(player, timerCheckFrequencyTicks, () -> {
+            if (!isFoliaTracking(player, sequence) || !player.isOnline()) {
+                return;
+            }
+            if (player.hasMetadata("BOT")) {
+                scheduleFoliaCheck(player, sequence);
+                return;
+            }
+            trackPlayer(player);
+            EnumMap<EquipmentSlot, ItemStack> trackedEquips = equips.get(player);
+            if (trackedEquips != null) {
+                for (EquipmentSlot slot : ItemTagUtility.getPlayerEquipmentSlots()) {
+                    ItemStack newItem = getEquip(player, slot);
+                    ItemStack oldItem = trackedEquips.get(slot);
+                    if (!isSimilarIgnoreDamage(oldItem, newItem)) {
+                        onEquipChange(player, EquipmentChangeEvent.EquipMethod.UNKNOWN, slot, oldItem, newItem);
+                    }
+                }
+            }
+            scheduleFoliaCheck(player, sequence);
+        });
     }
 
     private class TimerCheckTask extends BukkitRunnable {

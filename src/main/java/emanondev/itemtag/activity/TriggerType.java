@@ -127,17 +127,26 @@ public class TriggerType<E extends Event> {
 
     private void executeActions(Collection<ActionType.Action> actions, E event, ItemStack item, Player p, Activity activity,
                                 String actionType) {
-        for (ActionType.Action action : actions) {
-            if (!action.isAssignable(event)) {
-                ItemTag.get().log("Incompatible Action &e" + action + "&f from Activity " + actionType + " &e"
-                        + activity.getId() + "&f used on Trigger &e" + getId() + "&f, skipping it");
-                continue;
-            }
-            try {
-                action.execute(p, item, event);
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
+        executeActions(new ArrayList<>(actions), 0, event, item, p, activity, actionType);
+    }
+
+    private void executeActions(List<ActionType.Action> actions, int index, E event, ItemStack item, Player p, Activity activity,
+                                String actionType) {
+        if (index >= actions.size()) {
+            return;
+        }
+        ActionType.Action action = actions.get(index);
+        if (!action.isAssignable(event)) {
+            ItemTag.get().log("Incompatible Action &e" + action + "&f from Activity " + actionType + " &e"
+                    + activity.getId() + "&f used on Trigger &e" + getId() + "&f, skipping it");
+            executeActions(actions, index + 1, event, item, p, activity, actionType);
+            return;
+        }
+        try {
+            action.execute(p, item, event, () -> executeActions(actions, index + 1, event, item, p, activity, actionType));
+        } catch (Exception e) {
+            e.printStackTrace();
+            executeActions(actions, index + 1, event, item, p, activity, actionType);
         }
     }
 

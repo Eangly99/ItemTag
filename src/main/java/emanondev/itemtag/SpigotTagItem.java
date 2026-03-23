@@ -11,22 +11,12 @@ import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class SpigotTagItem implements TagItem {
 
-    private static final HashMap<String, NamespacedKey> keys = new HashMap<String, NamespacedKey>() {
-        @Override
-        public NamespacedKey get(Object key) {
-            NamespacedKey keyN = super.get(key);
-            if (keyN != null)
-                return keyN;
-            String[] args = ((String) key).split(":");
-            keyN = new NamespacedKey(args[0], args[1]);
-            this.put((String) key, keyN);
-            return keyN;
-        }
-    };
+    private static final Map<String, NamespacedKey> keys = new ConcurrentHashMap<>();
 
     @Getter
     private final ItemStack item;
@@ -45,10 +35,17 @@ public class SpigotTagItem implements TagItem {
         return data;
     }
 
+    private NamespacedKey resolveKey(@NotNull String key) {
+        return keys.computeIfAbsent(key, value -> {
+            String[] args = value.split(":");
+            return new NamespacedKey(args[0], args[1]);
+        });
+    }
+
     public <T, Z> boolean hasTag(@NotNull String key, @NotNull PersistentDataType<T, Z> type) {
         if (item == null || item.getType() == Material.AIR || !item.hasItemMeta())
             return false;
-        return getData().get(keys.get(key), type) != null;
+        return getData().get(resolveKey(key), type) != null;
     }
 
     @Override
@@ -78,7 +75,7 @@ public class SpigotTagItem implements TagItem {
 
     @Override
     public void removeTag(@NotNull String key) {
-        getData().remove(keys.get(key));
+        getData().remove(resolveKey(key));
         item.setItemMeta(meta);
     }
 
@@ -92,7 +89,7 @@ public class SpigotTagItem implements TagItem {
         if (value == null)
             removeTag(key);
         else {
-            getData().set(keys.get(key), PersistentDataType.STRING, value);
+            getData().set(resolveKey(key), PersistentDataType.STRING, value);
             item.setItemMeta(meta);
         }
     }
@@ -100,13 +97,13 @@ public class SpigotTagItem implements TagItem {
 
     @Override
     public void setTag(@NotNull String key, int value) {
-        getData().set(keys.get(key), PersistentDataType.INTEGER, value);
+        getData().set(resolveKey(key), PersistentDataType.INTEGER, value);
         item.setItemMeta(meta);
     }
 
     @Override
     public void setTag(@NotNull String key, double value) {
-        getData().set(keys.get(key), PersistentDataType.DOUBLE, value);
+        getData().set(resolveKey(key), PersistentDataType.DOUBLE, value);
         item.setItemMeta(meta);
     }
 
@@ -120,19 +117,19 @@ public class SpigotTagItem implements TagItem {
     @Override
     @Nullable
     public String getString(@NotNull String key) {
-        return getData().get(keys.get(key), PersistentDataType.STRING);
+        return getData().get(resolveKey(key), PersistentDataType.STRING);
     }
 
     @Override
     @Nullable
     public Integer getInteger(@NotNull String key) {
-        return getData().get(keys.get(key), PersistentDataType.INTEGER);
+        return getData().get(resolveKey(key), PersistentDataType.INTEGER);
     }
 
     @Override
     @Nullable
     public Double getDouble(@NotNull String key) {
-        return getData().get(keys.get(key), PersistentDataType.DOUBLE);
+        return getData().get(resolveKey(key), PersistentDataType.DOUBLE);
     }
 
     @Override

@@ -52,6 +52,11 @@ public abstract class ActionType {
 
         public abstract boolean execute(@NotNull Player player, @NotNull ItemStack item, @Nullable Event event);
 
+        public void execute(@NotNull Player player, @NotNull ItemStack item, @Nullable Event event, @NotNull Runnable continuation) {
+            execute(player, item, event);
+            continuation.run();
+        }
+
         public boolean isAssignable(@Nullable Event event) {
             if (clazz == null)
                 return true;

@@ -1,6 +1,7 @@
 package emanondev.itemtag.activity.action;
 
 import emanondev.itemedit.UtilsString;
+import emanondev.itemtag.actions.ConsoleCommandSupport;
 import emanondev.itemtag.activity.ActionType;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -26,7 +27,12 @@ public class ServerCommandActionType extends ActionType {
 
         @Override
         public boolean execute(@NotNull Player player, @NotNull ItemStack item, Event event) {
-            return Bukkit.dispatchCommand(Bukkit.getConsoleSender(), UtilsString.fix(getInfo(), player, true));
+            return ConsoleCommandSupport.dispatch(UtilsString.fix(getInfo(), player, true));
+        }
+
+        @Override
+        public void execute(@NotNull Player player, @NotNull ItemStack item, Event event, @NotNull Runnable continuation) {
+            ConsoleCommandSupport.dispatch(player, UtilsString.fix(getInfo(), player, true), continuation);
         }
     }
 }

@@ -7,12 +7,13 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ConditionManager {
 
-    private static final HashMap<String, ConditionType> conditionTypes = new HashMap<>();
+    private static final Map<String, ConditionType> conditionTypes = new ConcurrentHashMap<>();
 
     public static @Nullable ConditionType.Condition read(@NotNull String line) {
         int index = line.indexOf(" ");

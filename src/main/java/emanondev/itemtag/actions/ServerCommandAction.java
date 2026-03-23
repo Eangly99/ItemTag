@@ -27,6 +27,12 @@ public class ServerCommandAction extends Action {
 
     @Override
     public void execute(Player player, String text) {
+        execute(player, text, () -> {
+        });
+    }
+
+    @Override
+    public void execute(Player player, String text, Runnable continuation) {
         if (!text.startsWith("-pin")) {
             //old unsafe
             if (!ItemTag.get().getConfig().getBoolean("actions.unsafe_mode", false)) {
@@ -41,6 +47,7 @@ public class ServerCommandAction extends Action {
                 ItemTag.get().log("   having those items in hand, or you can just delete them and refund them");
                 ItemTag.get().log("");
                 ItemTag.get().log("&aAll items inside /serveritem (/si) have already been updated");
+                continuation.run();
                 return;
             }
         } else {
@@ -52,10 +59,12 @@ public class ServerCommandAction extends Action {
                 ItemTag.get().log("&e" + player.getName() + "&f is using an item that contains a &eservercommand");
                 ItemTag.get().log("action, this item was created on another server and may contain");
                 ItemTag.get().log("malicious actions, therefor this action was blocked");
+                continuation.run();
                 return;
             }
         }
-        Bukkit.dispatchCommand(Bukkit.getConsoleSender(), UtilsString.fix(text, player, true, "%player%", player.getName()));
+        ConsoleCommandSupport.dispatch(player,
+                UtilsString.fix(text, player, true, "%player%", player.getName()), continuation);
     }
 
     @Override

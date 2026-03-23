@@ -6,7 +6,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
-import java.util.WeakHashMap;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * @see SpigotTagItem
@@ -14,7 +15,7 @@ import java.util.WeakHashMap;
 @Deprecated
 public class SpigotTagManager implements TagManager {
 
-    private final WeakHashMap<String, NamespacedKey> keys = new WeakHashMap<>();
+    private final Map<String, NamespacedKey> keys = new ConcurrentHashMap<>();
 
     @Override
     public boolean hasBooleanTag(String key, ItemStack item) {
@@ -80,8 +81,7 @@ public class SpigotTagManager implements TagManager {
     @Override
     public ItemStack removeTag(String key, ItemStack item) {
         ItemMeta meta = item.getItemMeta();
-        putKeyIfAbsent(key);
-        meta.getPersistentDataContainer().remove(keys.get(key));
+        meta.getPersistentDataContainer().remove(resolveKey(key));
         item.setItemMeta(meta);
         return item;
     }
@@ -89,14 +89,12 @@ public class SpigotTagManager implements TagManager {
     public <T, Z> boolean hasTag(String key, ItemStack item, PersistentDataType<T, Z> type) {
         if (item == null || item.getType() == Material.AIR || !item.hasItemMeta())
             return false;
-        putKeyIfAbsent(key);
-        return item.getItemMeta().getPersistentDataContainer().get(keys.get(key), type) != null;
+        return item.getItemMeta().getPersistentDataContainer().get(resolveKey(key), type) != null;
     }
 
     public <Z, T> ItemStack setTag(String key, ItemStack item, PersistentDataType<Z, T> type, T value) {
         ItemMeta meta = item.getItemMeta();
-        putKeyIfAbsent(key);
-        meta.getPersistentDataContainer().set(keys.get(key), type, value);
+        meta.getPersistentDataContainer().set(resolveKey(key), type, value);
         item.setItemMeta(meta);
         return item;
     }
@@ -104,15 +102,14 @@ public class SpigotTagManager implements TagManager {
     public <Z, T> T get(String key, ItemStack item, PersistentDataType<Z, T> type) {
         if (item == null || item.getType() == Material.AIR || !item.hasItemMeta())
             return null;
-        putKeyIfAbsent(key);
-        return item.getItemMeta().getPersistentDataContainer().get(keys.get(key), type);
+        return item.getItemMeta().getPersistentDataContainer().get(resolveKey(key), type);
     }
 
-    private void putKeyIfAbsent(String key) {
-        if (!keys.containsKey(key)) {
-            String[] args = key.split(":");
-            keys.put(key, new NamespacedKey(args[0], args[1]));
-        }
+    private NamespacedKey resolveKey(String key) {
+        return keys.computeIfAbsent(key, value -> {
+            String[] args = value.split(":");
+            return new NamespacedKey(args[0], args[1]);
+        });
     }
 
 }

@@ -30,15 +30,23 @@ public class PermissionAction extends Action {
 
     @Override
     public void execute(Player player, String text) {
+        execute(player, text, () -> {
+        });
+    }
+
+    @Override
+    public void execute(Player player, String text, Runnable continuation) {
         String[] args = text.split(" ");
         if (args[0].startsWith("-")) {
             if (player.hasPermission(args[0].substring(1))) {
+                continuation.run();
                 return;
             }
         } else if (!player.hasPermission(args[0])) {
+            continuation.run();
             return;
         }
-        ActionHandler.handleAction(player, args[1], text.substring(args[0].length() + args[1].length() + 2));
+        ActionHandler.handleAction(player, args[1], text.substring(args[0].length() + args[1].length() + 2), continuation);
 
     }
 

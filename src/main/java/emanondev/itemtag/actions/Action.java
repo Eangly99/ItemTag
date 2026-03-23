@@ -28,6 +28,11 @@ public abstract class Action {
      */
     public abstract void execute(Player player, String text);
 
+    public void execute(Player player, String text, Runnable continuation) {
+        execute(player, text);
+        continuation.run();
+    }
+
     /**
      * @return allowed completitions
      */

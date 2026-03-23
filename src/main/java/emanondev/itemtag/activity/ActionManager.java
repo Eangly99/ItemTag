@@ -7,11 +7,12 @@ import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class ActionManager {
-    private static final HashMap<String, ActionType> actionTypes = new HashMap<>();
+    private static final Map<String, ActionType> actionTypes = new ConcurrentHashMap<>();
 
     public static @NotNull ActionType.Action read(@NotNull String line) {
         int index = line.indexOf(" ");
